@@ -100,8 +100,8 @@ env:
   PRELINK: ${{ inputs.prelink }}
   BOARD: liuqin
   CONFIG: liuqin_ipados18
-  STOCK_REPO: Document97/uefi-liuqin
-  STOCK_RELEASE: stock-V14.0.9.0.TMYCNXM
+  STOCK_REPO: hhyygg2009/UniXNU-liuqin-d97
+  STOCK_RELEASE: stock-V14.0.9.0.TMYCNXM  # fork: same asset, published from local V14 stock dumps (incl. fw/wlan)
   # Pinned: `release`, its steps and this repository's scripts/package.sh are one
   # interface. Move both together.
   UNIXNU_REF: c96b29975645b711dc06bc435c3ad27321ce817c
