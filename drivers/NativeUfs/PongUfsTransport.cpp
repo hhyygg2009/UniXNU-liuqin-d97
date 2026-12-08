@@ -49,10 +49,16 @@ static UfsHost gHost;
 static uint32_t gWifiUfsReady;
 static bool gTransportAttempted;
 enum : uint64_t {
-  // Liuqin LUN0 GPT entry "userdata" (board.toml [userdata], 0x2A1600..0x1D143FA,
-  // verified against stock gpt_both0.bin and fastboot partition-size:userdata).
+  // Liuqin LUN0 GPT entry "userdata" (board.toml [userdata], 0x2A1600..0x1D143F8).
+  // This unit is per-device: userdata is the grow-to-end partition, so its last
+  // 4K LBA follows whatever precedes it. Read from this board's own GPT (and
+  // confirmed by fastboot partition-size:userdata = 0x1A72DF9000), not inherited
+  // from another unit -- a stock V14 image flashed here still differs from the
+  // upstream reference by two 4K sectors. findRootLayout() compares this against
+  // the live GPT entry, so a stale value fails with "Pong userdata geometry
+  // changed" and publishes no root device.
   kPongUserdataFirst4k = 0x2a1600ULL,
-  kPongUserdataLast4k = 0x1d143faULL,
+  kPongUserdataLast4k = 0x1d143f8ULL,
   kRootLogicalBlock = 512,
 };
 struct RootDiskWindow {
