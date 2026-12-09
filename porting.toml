@@ -96,16 +96,18 @@ id = "storage"
 status = "device-verified"
 components = ["PongPlatform24"]
 paths = ["board.toml", "ci-volume-layout.json", "docs/userdata-geometry.zh.md", "tools/parse-gpt.py"]
-inputs = ["UFS host 0x1d84000, SID 0xe0, SPI 265", "liuqin LUN 0 GPT userdata window 0x2A1600..0x1D143FA (4 KiB sectors, 105.795 GiB)"]
-configuration = ["board.toml [userdata] defines the exact 105.795 GiB userdata window; ci-volume-layout.json records the flashed APFS OS/SystemOS/Data volume UUIDs for kernel-only rebuilds"]
+inputs = ["UFS host 0x1d84000, SID 0xe0, SPI 265", "liuqin LUN 0 GPT userdata window 0x2A1600..0x1D143F8 on this unit (4 KiB sectors, 105.795 GiB)"]
+configuration = ["board.toml [userdata] defines the exact 105.795 GiB userdata window; ci-volume-layout.json records the flashed APFS OS/SystemOS/Data volume UUIDs for kernel-only rebuilds", "On this unit last_lba is 0x1D143F8 (fastboot partition-size:userdata = 0x1A72DF9000), two 4K sectors below the reference board's 0x1D143FA; kPongUserdataLast4k and board.toml must both match this unit's GPT"]
 procedure = ["Flash userdata.sparse.img from a full package.yml run once, then reuse its volume UUIDs via reuse_userdata_run for fast kernel/boot-only iterations."]
-findings = ["Native UFS driver mounts APFS OS, SystemOS, and Data volumes reliably on hardware.", "Keeping ci-volume-layout.json aligned with the flashed userdata UUIDs prevents root-matching mismatches on kernel-only CI runs."]
+findings = ["Native UFS driver mounts APFS OS, SystemOS, and Data volumes reliably on hardware.", "Keeping ci-volume-layout.json aligned with the flashed userdata UUIDs prevents root-matching mismatches on kernel-only CI runs.", "last_lba and the volume UUIDs are per-device: a second 128 GB unit flashed from the same stock V14 image differs by two 4K sectors, so both kPongUserdataLast4k and ci-volume-layout.json must be read from the target device, not inherited."]
 completion = ["UFS block storage and APFS root/system/data volumes mount and persist cleanly across boots."]
-limits = ["Only 128 GB UFS userdata geometry is encoded by default in board.toml; 256/512 GB units must update last_lba from fastboot getvar partition-size:userdata."]
-next_action = ["Document 256/512 GB userdata LBA calculation if users report other storage SKUs."]
+limits = ["Only 128 GB UFS userdata geometry is encoded by default in board.toml; 256/512 GB units must update last_lba from fastboot getvar partition-size:userdata.", "findRootLayout() compares the live GPT entry against kPongUserdataLast4k with strict equality, so any per-unit grow-to-end drift aborts boot with 'Pong userdata geometry changed'."]
+next_action = ["Read last_lba and the three volume UUIDs from each target unit before building; consider relaxing the strict-equality check to first==const && last<=disk_end.", "Document 256/512 GB userdata LBA calculation if users report other storage SKUs."]
 evidence = [
-  {kind = "source", reference = "docs/userdata-geometry.zh.md", result = "Records LUN 0 GPT derivation and four independent cross-checks."},
-  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/46603935169", result = "Flashed userdata.sparse.img (105.795 GiB window) and mounted APFS OS/SystemOS/Data volumes on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+  {kind = "source", reference = "docs/userdata-geometry.zh.md", result = "Records LUN 0 GPT derivation and four independent cross-checks; the 2026-12-09 addendum records this unit's 0x1D143F8."},
+  {kind = "source", reference = "docs/porting-log-liuqin-20261209.zh.md", result = "Full boot bring-up log: two per-device blockers (userdata last LBA, foreign SystemOS/Data UUIDs) and their fixes to a desktop boot."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/46603935169", result = "Flashed userdata.sparse.img (105.795 GiB window) and mounted APFS OS/SystemOS/Data volumes on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"},
+  {kind = "device", reference = "https://github.com/hhyygg2009/UniXNU-liuqin-d97/actions/runs/48204268258", result = "Second 128 GB unit booted to the iPadOS 18.7.10 desktop via fastboot boot after setting kPongUserdataLast4k=0x1d143f8 and this unit's SystemOS/Data UUIDs; USB-CDC log shows all three APFS volumes mounted, launchd running, live touch reports, zero panic.", command = "fastboot boot liuqin-xnu-initial.img", revision = "34f6787"}
 ]
 
 [[area]]

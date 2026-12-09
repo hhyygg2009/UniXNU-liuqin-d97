@@ -52,3 +52,32 @@ python tools/parse-gpt.py <线刷包>/images/gpt_both0.bin \
 ## 教训
 
 先前用「1 MiB 对齐 + 132 个分区顺序累加」算出的 `0x91400` 是错的：132 个分区分布在 6 个 LUN 上，`sda` 只承载其中 35 个。分 LUN 归档之前，任何累加推算都不成立。
+
+## ⚠️ 2026-12-09 补充：`last_lba` 是 per-device 的，不能跨机沿用
+
+上面「借 fastboot 补」得到的 `0x1D143FA` 来自**作者那台机器**的 `partition-size:userdata = 0x1A72DFB000`。同一份原厂 V14 线刷包刷到**另一台 128 GB 平板**上，实测：
+
+```
+fastboot getvar partition-size:userdata = 0x1A72DF9000   （比作者少 0x2000 = 8192 B）
+÷4096 = 27,733,497；last_lba = first + n - 1 = 0x1D143F8   （比作者少 2 个 4K 扇区）
+```
+
+`findRootLayout()`（`drivers/NativeUfs/RootLayout.h`）从 **LUN 0 GPT 分区表项实读** first/last，再与编译期常量 `kPongUserdataLast4k` 做**严格相等**比较。沿用作者的 `0x1D143FA` 会让本机差 2 扇区、直接失败：
+
+```
+GPT/read lba=2a1600 userdata=2a1600..1d143f8 magic=SHNGROOT manifest=0
+PONG_UFS TRANSPORT: Pong userdata geometry changed
+WINDOWS found=3 prepared=0 published=0 bytes=0
+IO reads=0 failures=0 pubPhase=0 window=4294967295
+PONG_UFS: no media published; continue boot
+panic(cpu 0): Failed to mount root device @IOSKit/IOSInit.cpp:976
+```
+
+**根因**：`userdata` 是生长到分区末尾（grow-to-end）的分区，其结束 LBA 取决于前面所有分区的总占用与尾部对齐余量；不同机型的 `super`/`metadata` 等前置分区尺寸或 fastboot 对 grow-to-end 的上报口径会有几个扇区的抖动。定长分区（`boot_a`、`misc`）不受影响。
+
+**每台新机器必须**：
+1. `fastboot getvar partition-size:userdata`，按 `first + size/4096 - 1` 算出本机 `last_lba`；
+2. 同步改 `board.toml [userdata] last_lba` **和** `drivers/NativeUfs/PongUfsTransport.cpp` 的 `kPongUserdataLast4k`（两处必须一致）；
+3. 用本机 GPT 实读值验证——不要相信"同 SKU 就一样"。
+
+更稳妥的做法是让驱动只校验 `userdataFirst == 常量 && userdataLast <= 盘尾`，或直接从 SHNGROOT 清单读边界、GPT 仅作上限，避免每台都要改常量重编。（见 commit `18d6994`）
