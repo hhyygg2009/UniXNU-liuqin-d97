@@ -1,13 +1,13 @@
 {
   "ci_placeholder": false,
-  "note": "Volume UUIDs of the 22H374 volume set already written to the device (run 46603935169), uppercase as diskutil and IOMedia print them. Source: read from the APFS volume headers. A run that rebuilds the userdata image overwrites this file from its own volume-layout artifact; it is committed so a boot-side-only rebuild still compiles the kernel with the UUIDs the flashed volumes actually carry.",
+  "note": "Volume UUIDs of the 22H374 volume set actually flashed to THIS unit (userdata from fork run 47842941625), read from the APFS volume headers and confirmed on hardware: the kernel binds PONG APFS SystemOS by these values. The upstream committed copy holds another unit's UUIDs, which makes launchd fail to find /System files with error=2.",
   "os": {
     "uuid": "B07DF049-7AD9-47B5-9F8F-9EE728056398"
   },
   "systemos": {
-    "uuid": "E350E6E6-142B-427A-99CA-55B3F4D4FBF6"
+    "uuid": "5E73A7E0-CC1F-4356-9B48-E6D26767763D"
   },
   "data": {
-    "uuid": "4B38F0C9-CCA1-4ABE-9F56-A8828379604B"
+    "uuid": "2E59A846-2194-47BF-9573-E1AB3D76EBF6"
   }
 }
